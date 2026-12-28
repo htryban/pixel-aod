@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Pixel AOD</string>
+    <string name="description">Gives Motorola\'s always-on display the look of a Pixel\'s: a large thin two-line clock in Google Sans Flex, date and weather, and a row of plain notification icons. The lock screen stays Moto\'s.</string>
+    <string name="enabled">Pixel always-on display</string>
+    <string name="enabled_sum">Off: Moto\'s own always-on display.</string>
+    <string name="size">Clock size</string>
+    <string name="size_large">Always large</string>
+    <string name="size_dynamic">Large, small when there are notifications (Pixel default)</string>
+    <string name="size_small">Always small</string>
+    <string name="font">Font</string>
+    <string name="font_gsf">Google Sans Flex (Pixel)</string>
+    <string name="font_roboto">Roboto Flex</string>
+    <string name="weight">Clock thickness</string>
+    <string name="weight_thin">Thin</string>
+    <string name="weight_light">Light</string>
+    <string name="weight_regular">Regular</string>
+    <string name="color">Color</string>
+    <string name="color_white">White</string>
+    <string name="color_accent">Match wallpaper</string>
+    <string name="night">Dimming in a dark room</string>
+    <string name="night_off">Off (display brightness only)</string>
+    <string name="night_dim">Dim</string>
+    <string name="night_darker">Darker</string>
+    <string name="night_darkest">Darkest</string>
+    <string name="battery">Battery at the bottom</string>
+    <string name="preview">Tap the preview to see it full screen.</string>
+    <string name="not_saved">Couldn\'t save. Allow root for Pixel AOD, or grant it WRITE_SECURE_SETTINGS.</string>
+    <string name="help">Needs LSPosed with Pixel AOD enabled for System UI, and Moto\'s always-on display turned on. Changes here apply right away.</string>
+</resources>

@@ -1,0 +1,69 @@
+# Pixel AOD
+
+An LSPosed module that gives Motorola's always-on display the look of a Pixel's: a large, thin two-line
+clock in Google Sans Flex, the date and weather, and a row of plain notification icons.
+
+![Motorola's always-on display next to Pixel AOD](docs/preview.png)
+
+## What it does
+
+- **Pixel-style always-on display.** Large two-line clock, date and weather at the top left, notification
+  icons under them, battery and charging time at the bottom. It shifts slowly to prevent burn-in.
+- **Dims further in a dark room.** Auto-brightness can leave the always-on display at 15-20 nits in the
+  dark, and the panel stops at about 3. Pixel AOD draws the picture in a darker gray when the display
+  brightness is low, aiming for about 5 (Dim), 2 (Darker, the default) or 0.8 nits (Darkest). These are
+  calculated from the Razr's display data, not measured.
+- **Settings** (open from LSPosed; changes apply right away): clock size (always large, small while there
+  are notifications, always small), font, thickness, color, dark-room dimming, battery line, and an off
+  switch that brings back Moto's own.
+- **The lock screen stays Moto's.** So does the short full-screen view when a notification arrives, at its
+  normal brightness.
+
+The phone measures the room about once a minute while the always-on display is showing, so after you turn
+off the lights the dimming can take that long.
+
+### How it works
+
+In System UI the module adds its own view over the keyguard and fades it in with the doze state, while
+Moto's clock, date and icon views are faded out and kept as the source of the content. If anything
+fails, the module turns itself off and Moto's always-on display comes back.
+
+## Requirements
+
+- A rooted Motorola phone with LSPosed (libxposed API 102)
+- Moto's always-on display turned on
+- Root (KernelSU or Magisk) for Pixel AOD if you want to change its settings
+- Tested on a motorola razr fold 2026, Android 16
+
+## Install
+
+1. Install the APK.
+2. In LSPosed, enable **Pixel AOD** with the **System UI** (`com.android.systemui`) scope.
+3. Reboot (or restart System UI).
+4. To change settings, grant Pixel AOD root in KernelSU (or Magisk).
+
+The module's messages are in LSPosed's log, tag `PixelAod`.
+
+## Building
+
+No Gradle: `./build.sh` (JDK 17+, `aapt2`, `d8`, `zipalign`, `apksigner`; paths and the signing key are
+set at the top of the script) writes `build/PixelAod.apk`.
+
+## License
+
+Copyright (C) 2026 Henry Tryban
+
+Pixel AOD is free software: you can redistribute it and/or modify it under the terms of the
+[GNU General Public License, version 3](LICENSE). Anyone who shares this module or a version of it
+must share its full source under the same license.
+
+The LSPosed API sources in `app/libxposed-api` are from [libxposed](https://github.com/libxposed/api),
+under Apache 2.0 (see the LICENSE file there). `app/assets/clock.ttf` is a subset of Google Sans Flex,
+under the SIL Open Font License (see `app/assets/OFL.txt`).
+
+Not affiliated with Google or Motorola. Pixel is a trademark of Google LLC.
+
+### Name and icon
+
+The license covers the code, not the Pixel AOD name or icon. If you publish a modified version, give it a
+different name, icon and app ID so it isn't mistaken for this module.
