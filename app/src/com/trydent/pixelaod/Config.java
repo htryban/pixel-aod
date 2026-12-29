@@ -13,7 +13,7 @@ final class Config {
     boolean on = true;
     /** large | dynamic (small while notifications are waiting) | small */
     String size = "large";
-    /** gsf (Google Sans Flex) | roboto */
+    /** gsf (Google Sans Flex) | roboto | moto (Motorola's rounded clock digits, clock only) */
     String font = "gsf";
     int weight = 200;
     /** white | accent */
@@ -36,7 +36,7 @@ final class Config {
             switch (k) {
                 case "on": c.on = !v.equals("0"); break;
                 case "size": if (v.equals("large") || v.equals("dynamic") || v.equals("small")) c.size = v; break;
-                case "font": if (v.equals("gsf") || v.equals("roboto")) c.font = v; break;
+                case "font": if (v.equals("gsf") || v.equals("roboto") || v.equals("moto")) c.font = v; break;
                 case "weight":
                     try { c.weight = Math.max(100, Math.min(700, Integer.parseInt(v))); } catch (NumberFormatException ignored) {}
                     break;

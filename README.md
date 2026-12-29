@@ -16,11 +16,18 @@ clock in Google Sans Flex, the date and weather, and a row of plain notification
 - **Settings** (open from LSPosed; changes apply right away): clock size (always large, small while there
   are notifications, always small), font, thickness, color, dark-room dimming, battery line, and an off
   switch that brings back Moto's own.
+- **Pixel or Moto digits.** The clock can also use Motorola's own rounded clock digits, in the style of the
+  razr logo (Font > Moto). The font is read from the phone, not included here; on a phone without it the
+  clock keeps Google Sans Flex.
 - **The lock screen stays Moto's.** So does the short full-screen view when a notification arrives, at its
   normal brightness.
 
 The phone measures the room about once a minute while the always-on display is showing, so after you turn
 off the lights the dimming can take that long.
+
+![The Moto digits at Light and Regular thickness](docs/moto-font.png)
+
+*The Moto digits at Light and Regular thickness.*
 
 ### How it works
 

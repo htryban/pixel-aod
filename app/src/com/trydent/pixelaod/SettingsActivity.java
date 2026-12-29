@@ -83,8 +83,8 @@ public class SettingsActivity extends Activity {
         toggle(R.string.enabled, R.string.enabled_sum, cfg.on, x -> cfg.on = x);
         choice(R.string.size, new int[] {R.string.size_large, R.string.size_dynamic, R.string.size_small},
                 new String[] {"large", "dynamic", "small"}, cfg.size, x -> cfg.size = x);
-        choice(R.string.font, new int[] {R.string.font_gsf, R.string.font_roboto},
-                new String[] {"gsf", "roboto"}, cfg.font, x -> cfg.font = x);
+        choice(R.string.font, new int[] {R.string.font_gsf, R.string.font_roboto, R.string.font_moto},
+                new String[] {"gsf", "roboto", "moto"}, cfg.font, x -> cfg.font = x);
         choice(R.string.weight, new int[] {R.string.weight_thin, R.string.weight_light, R.string.weight_regular},
                 new String[] {"100", "200", "400"}, String.valueOf(cfg.weight), x -> cfg.weight = Integer.parseInt(x));
         choice(R.string.color, new int[] {R.string.color_white, R.string.color_accent},

@@ -47,6 +47,8 @@ class AodView extends View {
     }
 
     private static final int MAX_ICONS = 7;
+    /** Motorola's clock digits, a font of the phone itself (its letters are plain Roboto, so only for the clock). */
+    private static final File MOTO = new File("/product/fonts/Newfont_Regular.ttf");
 
     private final AssetManager fontAssets;
     private final float dp;
@@ -141,6 +143,11 @@ class AodView extends View {
         return t;
     }
 
+    private Typeface motoFace() {
+        // By file: Motorola's Android turns the font's name, moto_time, into the normal system font.
+        return faces.computeIfAbsent("moto", k -> new Typeface.Builder(MOTO).build());
+    }
+
     private Typeface load(int weight, int opticalSize) {
         String axes = "'wght' " + weight + ", 'opsz' " + opticalSize;
         Typeface t = null;
@@ -193,7 +200,13 @@ class AodView extends View {
         int color = color();
         text.setColor(color);
         clock.setColor(color);
-        clock.setTypeface(face(Math.round(cfg.weight + 160 * (1 - amount)), 144));
+        int weight = Math.round(cfg.weight + 160 * (1 - amount));
+        boolean moto = cfg.font.equals("moto") && MOTO.canRead();
+        clock.setTypeface(moto ? motoFace() : face(weight, 144));
+        clock.setStyle(moto ? Paint.Style.FILL_AND_STROKE : Paint.Style.FILL);
+        clock.setStrokeJoin(Paint.Join.ROUND);
+        // The Moto font has one thin weight; an outline makes it thicker. In text sizes, 0 at weight 100.
+        float outline = moto ? Math.max(0, weight - 100) * 0.00012f : 0;
 
         Calendar now = Calendar.getInstance();
         boolean h24 = DateFormat.is24HourFormat(getContext());
@@ -205,6 +218,7 @@ class AodView extends View {
             clock.setFontFeatureSettings("'pnum'");
             clock.setLetterSpacing(-0.02f);
             clock.setTextSize(Math.min(92 * dp, w * 0.24f));
+            clock.setStrokeWidth(outline * clock.getTextSize());
             String s = DateFormat.format(h24 ? "HH:mm" : "h:mm", now).toString();
             clock.getTextBounds("0", 0, 1, glyph);
             float cap = glyph.height();
@@ -217,7 +231,7 @@ class AodView extends View {
         y = drawDate(c, left, y, w);
         if (!icons.isEmpty()) y = drawIcons(c, left, y + 14 * dp);
 
-        if (!small) drawLargeClock(c, w, h, y, dx, dy, minutes, now, h24);
+        if (!small) drawLargeClock(c, w, h, y, dx, dy, minutes, now, h24, outline);
         if (cfg.battery && !battery.isEmpty()) {
             text.setTypeface(face(500, 14));
             text.setTextSize(14 * dp);
@@ -228,13 +242,14 @@ class AodView extends View {
     }
 
     private void drawLargeClock(Canvas c, int w, int h, float top, float dx, float dy, float minutes, Calendar now,
-            boolean h24) {
+            boolean h24, float outline) {
         String hh = DateFormat.format(h24 ? "HH" : "hh", now).toString();
         String mm = DateFormat.format("mm", now).toString();
         // Equal digit widths, so the hours and minutes line up in two columns.
         clock.setFontFeatureSettings("'tnum'");
         clock.setLetterSpacing(-0.03f);
         clock.setTextSize(Math.min(Math.min(w * 0.62f, h * 0.27f), 270 * dp));
+        clock.setStrokeWidth(outline * clock.getTextSize());
         clock.getTextBounds("0", 0, 1, glyph);
         float cap = glyph.height(), gap = cap * 0.15f, block = 2 * cap + gap;
         float scale = 1 - zigzag(minutes, 0.08f, 181) * amount;
