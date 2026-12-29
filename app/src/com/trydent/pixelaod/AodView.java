@@ -4,11 +4,14 @@ import android.content.Context;
 import android.content.res.AssetManager;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.ColorMatrix;
 import android.graphics.ColorMatrixColorFilter;
+import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
+import android.graphics.PorterDuffXfermode;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Typeface;
@@ -17,6 +20,8 @@ import android.text.TextPaint;
 import android.text.TextUtils;
 import android.text.format.DateFormat;
 import android.view.View;
+import android.view.animation.Interpolator;
+import android.view.animation.PathInterpolator;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -46,7 +51,38 @@ class AodView extends View {
         }
     }
 
+    /** Where the lock screen's own clock has its digits, in this view's coordinates. */
+    static final class Target {
+        /** Two of hours, two of minutes; the first is null when it shows 1:19 and not 01:19. */
+        final RectF[] digits;
+        /** Of each digit; 0 = like ours. */
+        final int[] colors;
+        /** Thickness of its outline in pixels, 0 if it has none. */
+        final float stroke;
+
+        /** Whether the hours and the minutes are behind the wallpaper's subject, see {@link #setSubject}. */
+        boolean hoursBehind, minutesBehind;
+
+        Target(RectF[] digits, int[] colors, float stroke) {
+            this.colors = colors;
+            this.digits = digits;
+            this.stroke = stroke;
+        }
+
+        boolean oneLine() { return digits[2].top < digits[1].bottom; }
+
+        boolean near(Target t, float distance) {
+            return Math.abs(t.digits[1].centerX() - digits[1].centerX())
+                    + Math.abs(t.digits[1].centerY() - digits[1].centerY()) < distance;
+        }
+    }
+
     private static final int MAX_ICONS = 7;
+    /** The part of waking up after which the clock stands still; the lock clock's fade-in starts shortly before. */
+    static final float ARRIVED = 0.75f;
+    /** While the lock clock fades in. */
+    static final float MOTO_IN = 0.65f, MOTO_DONE = 0.88f;
+    private static final Interpolator GLIDE = new PathInterpolator(0.2f, 0, 0, 1);
     /** Motorola's clock digits, a font of the phone itself (its letters are plain Roboto, so only for the clock). */
     private static final File MOTO = new File("/product/fonts/Newfont_Regular.ttf");
 
@@ -69,6 +105,16 @@ class AodView extends View {
     private boolean crowded;
     private float amount = 1f;
     private float dim = 1f;
+    /** 0 = always-on, 1 = arrived at the lock screen. */
+    private float wake;
+    private Target target;
+    /** Moto may switch between its large and small clock just as the phone wakes up: bend over to the new place. */
+    private Target before;
+    private float turned;
+    private boolean back;
+    private Drawable subject;
+    private Matrix subjectPlace;
+    private final Paint erase = new Paint();
     private long burnInMinute = -1;
     private java.util.function.Consumer<RuntimeException> onError;
 
@@ -77,6 +123,7 @@ class AodView extends View {
         this.fontAssets = fontAssets;
         dp = c.getResources().getDisplayMetrics().density;
         clock.setTextAlign(Paint.Align.LEFT);
+        erase.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_OUT));
     }
 
     /** In SystemUI a drawing error must not take the process down: it goes here instead. */
@@ -106,7 +153,7 @@ class AodView extends View {
     void setAmount(float a) {
         if (a == amount) return;
         amount = a;
-        setAlpha(a * dim);
+        updateAlpha();
         invalidate();
     }
 
@@ -114,9 +161,49 @@ class AodView extends View {
     void setDim(float d) {
         if (d == dim) return;
         dim = d;
-        setAlpha(amount * d);
+        updateAlpha();
         invalidate();
     }
+
+    /**
+     * Waking up: the clock glides to the lock screen's (or just a little up and smaller if there is no such clock)
+     * while everything else fades. 0 = not waking.
+     */
+    void setWake(float p, Target t, boolean back) {
+        if (p == wake && t == target) return;
+        this.back = back;
+        if (p <= 0 || t == null) {
+            before = null;
+        } else if (target != null && !t.near(target, 24 * dp)) {
+            before = target;
+            turned = p;
+        }
+        wake = p;
+        target = t;
+        updateAlpha();
+        invalidate();
+    }
+
+    /**
+     * The cut-out of the wallpaper's subject (a mountain, a person) that the lock clock is partly behind, or null. It
+     * isn't painted but used to erase the digits: the wallpaper itself shows through, however dark it still is.
+     */
+    void setSubject(Drawable d, Matrix place) {
+        subject = d;
+        subjectPlace = place;
+    }
+
+    private void updateAlpha() {
+        // Waking up takes the dimming away too.
+        setAlpha(amount * (dim + (1 - dim) * part(wake, 0, 0.5f)));
+    }
+
+    /** How far p is on its way from one point to another, 0..1. */
+    static float part(float p, float from, float to) {
+        return Math.max(0, Math.min(1, (p - from) / (to - from)));
+    }
+
+    private static float mix(float a, float b, float p) { return a + (b - a) * p; }
 
     /** Fixes the burn-in position to a time (minutes); negative follows the clock. */
     void setBurnInMinute(long m) {
@@ -200,7 +287,9 @@ class AodView extends View {
         int color = color();
         text.setColor(color);
         clock.setColor(color);
-        int weight = Math.round(cfg.weight + 160 * (1 - amount));
+        float on = part(wake, 0, ARRIVED);
+        float glide = back ? 1 - GLIDE.getInterpolation(1 - on) : GLIDE.getInterpolation(on);
+        int weight = Math.round(cfg.weight + 160 * Math.max(1 - amount, glide));
         boolean moto = cfg.font.equals("moto") && MOTO.canRead();
         clock.setTypeface(moto ? motoFace() : face(weight, 144));
         clock.setStyle(moto ? Paint.Style.FILL_AND_STROKE : Paint.Style.FILL);
@@ -211,6 +300,12 @@ class AodView extends View {
         Calendar now = Calendar.getInstance();
         boolean h24 = DateFormat.is24HourFormat(getContext());
         boolean small = small();
+        boolean lands = !small && target != null;
+        // The lock clock is already in place underneath when ours goes.
+        int clockAlpha = back && lands ? 255 : Math.round(255 * (1 - (lands ? part(wake, 0.85f, 1) : part(wake, 0.2f, 0.9f))));
+        clock.setAlpha(clockAlpha);
+        int all = c.save();
+        c.translate(0, -16 * dp * glide);
         float left = 28 * dp + dx;
         float y = Math.max(topInset(), 36 * dp) + 20 * dp + dy;
 
@@ -228,10 +323,10 @@ class AodView extends View {
             y += 26 * dp;
         }
 
+        if (wake > 0) c.saveLayerAlpha(null, Math.round(255 * (1 - part(wake, 0, 0.45f))));
         y = drawDate(c, left, y, w);
         if (!icons.isEmpty()) y = drawIcons(c, left, y + 14 * dp);
 
-        if (!small) drawLargeClock(c, w, h, y, dx, dy, minutes, now, h24, outline);
         if (cfg.battery && !battery.isEmpty()) {
             text.setTypeface(face(500, 14));
             text.setTextSize(14 * dp);
@@ -239,10 +334,12 @@ class AodView extends View {
             c.drawText(battery, (w - text.measureText(battery)) / 2 + dx, h - 48 * dp - dy / 2, text);
             text.setAlpha(255);
         }
+        c.restoreToCount(all);
+        if (!small) drawLargeClock(c, w, h, y, dx, dy, minutes, now, h24, outline, glide);
     }
 
     private void drawLargeClock(Canvas c, int w, int h, float top, float dx, float dy, float minutes, Calendar now,
-            boolean h24, float outline) {
+            boolean h24, float outline, float glide) {
         String hh = DateFormat.format(h24 ? "HH" : "hh", now).toString();
         String mm = DateFormat.format("mm", now).toString();
         // Equal digit widths, so the hours and minutes line up in two columns.
@@ -255,12 +352,79 @@ class AodView extends View {
         float scale = 1 - zigzag(minutes, 0.08f, 181) * amount;
         // Middle of the screen, a little high like a Pixel, but never into the icons above.
         float cy = Math.max(h * 0.485f, top + 28 * dp + block / 2) + dy - 12 * dp;
+        float hidden = subject == null || target == null || target.oneLine() ? 0 : part(wake, 0.15f, 0.65f);
+        for (int i = 0; i < 4; i++) {
+            boolean behind = hidden > 0 && (i < 2 ? target.hoursBehind : target.minutesBehind);
+            if (behind && i % 2 == 0) c.saveLayer(null, null);
+            String line = i < 2 ? hh : mm;
+            float left = w / 2f + dx - scale * clock.measureText(line) / 2;
+            // Letter spacing is half before and half after each digit.
+            float x = left + scale * (clock.measureText(line, 0, i % 2) + clock.getLetterSpacing() * clock.getTextSize() / 2);
+            float base = cy + scale * (i < 2 ? -gap / 2 : gap / 2 + cap);
+            drawDigit(c, line.substring(i % 2, i % 2 + 1), i, x, base, scale, glide);
+            if (behind && i % 2 == 1) {
+                erase.setAlpha(Math.round(255 * hidden));
+                c.saveLayer(null, erase);
+                c.concat(subjectPlace);
+                subject.draw(c);
+                c.restore();
+                c.restore();
+            }
+        }
+    }
+
+    /** One digit, on its way from the always-on place (x, baseline, scale) to the lock clock's while waking up. */
+    private void drawDigit(Canvas c, String s, int i, float left, float base, float scale, float p) {
+        float spacing = clock.getLetterSpacing(), own = clock.getStrokeWidth();
+        int alpha = clock.getAlpha(), paint = clock.getColor();
+        clock.setLetterSpacing(0);
+        clock.getTextBounds(s, 0, 1, glyph);
+        float x = left + scale * glyph.exactCenterX(), bottom = base + scale * glyph.bottom, k = scale;
+        if (p > 0 && target == null) {
+            // Some other kind of clock is coming: just a little up and smaller, towards the middle.
+            k = scale * (1 - 0.06f * p);
+            x = mix(x, getWidth() / 2f, 0.06f * p);
+            bottom -= 28 * dp * p;
+        } else if (p > 0 && glyph.height() > 0) {
+            // A leading zero that the lock clock doesn't have goes along with its neighbor, fading.
+            boolean gone = target.digits[i] == null;
+            int j = gone ? 1 : i;
+            RectF to = target.digits[j];
+            if (before != null && before.digits[j] != null) {
+                RectF old = before.digits[j];
+                float q = GLIDE.getInterpolation(part(wake, turned, Math.max(turned + 0.1f, ARRIVED)));
+                to = new RectF(mix(old.left, to.left, q), mix(old.top, to.top, q), mix(old.right, to.right, q),
+                        mix(old.bottom, to.bottom, q));
+            }
+            float end = to.height() / glyph.height();
+            // On the way to a one-line clock, sideways first and the minutes last, so the lines don't run into each other.
+            boolean oneLine = target.oneLine();
+            float px = oneLine ? 1 - (1 - p) * (1 - p) : p, py = oneLine && i > 1 ? p * p * p : p;
+            k = mix(scale, end, p);
+            x = mix(x, to.centerX() - (gone ? to.height() * 0.85f : 0), px);
+            bottom = mix(bottom, to.bottom, py);
+            clock.setStrokeWidth(mix(own, target.stroke / end, p));
+            int color = target.colors[i];
+            if (color != 0) {
+                int from = clock.getColor() | 0xff000000;
+                int a = Math.round(mix(255, Color.alpha(color), p));
+                clock.setColor(Color.rgb(Math.round(mix(Color.red(from), Color.red(color), p)),
+                        Math.round(mix(Color.green(from), Color.green(color), p)),
+                        Math.round(mix(Color.blue(from), Color.blue(color), p))));
+                // A see-through digit would look too bright while both clocks show, so it swaps evenly.
+                clock.setAlpha(Color.alpha(color) > 250 ? alpha
+                        : Math.round(a * (back ? 1 : 1 - part(wake, MOTO_IN, MOTO_DONE))));
+            }
+            if (gone) clock.setAlpha(Math.round(alpha * (1 - part(wake, 0, 0.3f))));
+        }
         c.save();
-        c.translate(w / 2f + dx, cy);
-        c.scale(scale, scale);
-        c.drawText(hh, -clock.measureText(hh) / 2, -gap / 2, clock);
-        c.drawText(mm, -clock.measureText(mm) / 2, gap / 2 + cap, clock);
+        c.translate(x, bottom);
+        c.scale(k, k);
+        c.drawText(s, -glyph.exactCenterX(), -glyph.bottom, clock);
         c.restore();
+        clock.setLetterSpacing(spacing);
+        clock.setStrokeWidth(own);
+        clock.setColor(paint);
     }
 
     /** Date and weather on one line, then any other lines (alarm, media title). Returns the bottom. */

@@ -19,8 +19,14 @@ clock in Google Sans Flex, the date and weather, and a row of plain notification
 - **Pixel or Moto digits.** The clock can also use Motorola's own rounded clock digits, in the style of the
   razr logo (Font > Moto). The font is read from the phone, not included here; on a phone without it the
   clock keeps Google Sans Flex.
-- **The lock screen stays Moto's.** So does the short full-screen view when a notification arrives, at its
-  normal brightness.
+- **The clock moves to the lock screen.** When you wake the phone, tap the screen or get a notification, the
+  digits glide to Moto's lock screen clock, changing size and color on the way, and glide back afterwards.
+  It works with Moto's large two-line clock and the small one at the top left; with other clock styles the
+  digits just move up a little and fade.
+- **Works with depth wallpapers.** If your wallpaper's subject covers part of Moto's large clock, it does so
+  from the start instead of popping in once the phone is fully awake.
+- **The lock screen stays Moto's** otherwise. So does the short full-screen view when a notification arrives,
+  at its normal brightness.
 
 The phone measures the room about once a minute while the always-on display is showing, so after you turn
 off the lights the dimming can take that long.
@@ -34,6 +40,10 @@ off the lights the dimming can take that long.
 In System UI the module adds its own view over the keyguard and fades it in with the doze state, while
 Moto's clock, date and icon views are faded out and kept as the source of the content. If anything
 fails, the module turns itself off and Moto's always-on display comes back.
+
+For the glide it reads where Moto's lock screen clock draws each digit and in which color. For a depth
+wallpaper it uses Moto's cut-out of the subject to erase the covered part of the clock, so the wallpaper
+itself shows through at any brightness.
 
 ## Requirements
 
