@@ -48,7 +48,7 @@ import java.util.WeakHashMap;
  * underneath: the date, weather and notification icons are read from them.
  *
  * Shown only in the always-on state. When a notification lights up the lock screen (a "pulse"), or the inner screen
- * is in desk mode, everything is Moto's again. Any error turns the overlay off and brings Moto's views back.
+ * is in desk mode, everything is Moto's again, except for the desk mode's clock, see {@link Desk}. Any error turns the overlay off and brings Moto's views back.
  */
 final class Overlay implements ViewTreeObserver.OnPreDrawListener, View.OnLayoutChangeListener,
         View.OnAttachStateChangeListener {
@@ -100,6 +100,8 @@ final class Overlay implements ViewTreeObserver.OnPreDrawListener, View.OnLayout
     private DisplayManager.DisplayListener brightness;
     private float dim = 1f;
     private boolean dimFailed;
+    private final Desk desk;
+    private boolean deskFailed;
 
     Overlay(ViewGroup root, ClassLoader cl, AssetManager fonts, Logger logger) {
         this.root = root;
@@ -110,6 +112,7 @@ final class Overlay implements ViewTreeObserver.OnPreDrawListener, View.OnLayout
         view = new AodView(ctx, fonts);
         view.setAmount(0);
         view.setOnError(e -> guard(() -> { throw e; }));
+        desk = new Desk(view, this::deskFailed);
         PowerManager pm = ctx.getSystemService(PowerManager.class);
         drawLock = pm.newWakeLock(DRAW_WAKE_LOCK, "PixelAod:draw");
         drawLock.setReferenceCounted(false);
@@ -190,6 +193,7 @@ final class Overlay implements ViewTreeObserver.OnPreDrawListener, View.OnLayout
         stopGlide();
         settled = false;
         leaveSubject();
+        desk.clear();
         shown = 0;
         view.setWake(0, null, false);
         view.setAmount(0);
@@ -230,6 +234,8 @@ final class Overlay implements ViewTreeObserver.OnPreDrawListener, View.OnLayout
     private void readConfig() {
         cfg = Config.read(ctx.getContentResolver());
         view.setConfig(cfg);
+        desk.invalidate();
+        desk();
         apply();
     }
 
@@ -710,8 +716,28 @@ final class Overlay implements ViewTreeObserver.OnPreDrawListener, View.OnLayout
         return v != null && v.getVisibility() == View.VISIBLE;
     }
 
+    /** The always-on clock for desk mode. If that fails only desk mode goes back to Moto's. */
+    private void desk() {
+        if (!started || deskFailed) return;
+        try {
+            View v = cfg.on ? find("desk_mode_root_view") : null;
+            if (v != null && v.getVisibility() == View.VISIBLE) desk.update(v);
+            else desk.clear();
+        } catch (RuntimeException e) {
+            deskFailed(e);
+        }
+    }
+
+    private void deskFailed(RuntimeException e) {
+        if (deskFailed) return;
+        deskFailed = true;
+        logger.log(Log.WARN, "the desk mode clock is left to Moto", e);
+        desk.clear();
+    }
+
     @Override
     public boolean onPreDraw() {
+        desk();
         if (started && !dozing && gliding == null) guard(this::watchLockScreen);
         if (started && (!dozing || pulsing || gliding != null)) subject();
         if (started && shown > 0) {

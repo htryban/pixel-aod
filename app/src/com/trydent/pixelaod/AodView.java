@@ -290,12 +290,7 @@ class AodView extends View {
         float on = part(wake, 0, ARRIVED);
         float glide = back ? 1 - GLIDE.getInterpolation(1 - on) : GLIDE.getInterpolation(on);
         int weight = Math.round(cfg.weight + 160 * Math.max(1 - amount, glide));
-        boolean moto = cfg.font.equals("moto") && MOTO.canRead();
-        clock.setTypeface(moto ? motoFace() : face(weight, 144));
-        clock.setStyle(moto ? Paint.Style.FILL_AND_STROKE : Paint.Style.FILL);
-        clock.setStrokeJoin(Paint.Join.ROUND);
-        // The Moto font has one thin weight; an outline makes it thicker. In text sizes, 0 at weight 100.
-        float outline = moto ? Math.max(0, weight - 100) * 0.00012f : 0;
+        float outline = clockStyle(weight);
 
         Calendar now = Calendar.getInstance();
         boolean h24 = DateFormat.is24HourFormat(getContext());
@@ -336,6 +331,35 @@ class AodView extends View {
         }
         c.restoreToCount(all);
         if (!small) drawLargeClock(c, w, h, y, dx, dy, minutes, now, h24, outline, glide);
+    }
+
+    /** Sets the clock's font. Returns the thickness of its outline in text sizes. */
+    private float clockStyle(int weight) {
+        boolean moto = cfg.font.equals("moto") && MOTO.canRead();
+        clock.setTypeface(moto ? motoFace() : face(weight, 144));
+        clock.setStyle(moto ? Paint.Style.FILL_AND_STROKE : Paint.Style.FILL);
+        clock.setStrokeJoin(Paint.Join.ROUND);
+        // The Moto font has one thin weight; an outline makes it thicker. 0 at weight 100.
+        return moto ? Math.max(0, weight - 100) * 0.00012f : 0;
+    }
+
+    /** Hours or minutes in the look of the always-on clock, for {@link Desk}: as tall as given unless too wide. */
+    void drawNumber(Canvas c, String s, float x, float top, float bottom, float maxWidth) {
+        if (s.isEmpty() || bottom <= top) return;
+        float outline = clockStyle(cfg.weight);
+        clock.setColor(color());
+        clock.setFontFeatureSettings("'tnum'");
+        clock.setLetterSpacing(-0.03f);
+        clock.setTextSize(200);
+        clock.getTextBounds("0", 0, 1, glyph);
+        // The outline adds half its thickness on each side.
+        float size = 200 * (bottom - top) / (glyph.height() + 200 * outline);
+        clock.setTextSize(size);
+        float w = clock.measureText(s);
+        if (maxWidth > 0 && w > maxWidth) clock.setTextSize(size *= maxWidth / w);
+        clock.setStrokeWidth(outline * size);
+        clock.getTextBounds("0", 0, 1, glyph);
+        c.drawText(s, x - clock.measureText(s) / 2, (top + bottom) / 2 - glyph.exactCenterY(), clock);
     }
 
     private void drawLargeClock(Canvas c, int w, int h, float top, float dx, float dy, float minutes, Calendar now,

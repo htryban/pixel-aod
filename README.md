@@ -23,6 +23,8 @@ clock in Google Sans Flex, the date and weather, and a row of plain notification
   digits glide to Moto's lock screen clock, changing size and color on the way, and glide back afterwards.
   It works with Moto's large two-line clock and the small one at the top left; with other clock styles the
   digits just move up a little and fade.
+- **The same clock in desk mode.** When the phone stands like a tent, Moto shows the time next to your calendar.
+  Its striped digits there are replaced with the always-on clock's, in the same place and height.
 - **Works with depth wallpapers.** If your wallpaper's subject covers part of Moto's large clock, it does so
   from the start instead of popping in once the phone is fully awake.
 - **The lock screen stays Moto's** otherwise. So does the short full-screen view when a notification arrives,
